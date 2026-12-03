@@ -170,7 +170,7 @@ def _desktop_file(executable: Path, *, autostart: bool, enabled: bool = True) ->
             "Icon=kali-splash-pro",
             "Categories=Settings;",
             "StartupNotify=true",
-            "StartupWMClass=KaliSplashPro",
+            "StartupWMClass=Kalisplashpro",
         ]
     return ("\n".join(lines) + "\n").encode()
 
