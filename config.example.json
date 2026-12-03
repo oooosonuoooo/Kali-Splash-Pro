@@ -1,16 +1,29 @@
 {
-    "HDMI-0": {
-        "videos": [
-            "/home/user/Videos/splash1.mp4",
-            "/home/user/Videos/splash2.mkv",
-            "/home/user/Videos/splash3.webm"
-        ],
-        "shuffle": true
+  "version": 2,
+  "profile": "automatic",
+  "gpu_mode": "auto",
+  "allow_software": false,
+  "cache_limit_mib": 1024,
+  "concurrency": 1,
+  "appearance": "system",
+  "synchronized": true,
+  "playback_history": true,
+  "aspect": "fit",
+  "monitors": {
+    "default": {
+      "mode": "smart-shuffle",
+      "videos": [
+        "/home/user/Videos/splash-landscape.mp4",
+        "/home/user/Videos/splash-alternative.mkv"
+      ]
     },
-    "DP-1": {
-        "videos": [
-            "/home/user/Videos/second-monitor.mp4"
-        ],
-        "shuffle": false
+    "HDMI-0": {
+      "mode": "sequential",
+      "aspect": "fill",
+      "videos": ["/home/user/Videos/splash-portrait.mp4"]
     }
+  },
+  "library": {},
+  "custom": {},
+  "schedules": []
 }

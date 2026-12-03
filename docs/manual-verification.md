@@ -1,76 +1,19 @@
-# Manual Verification Checklist
+# Verify, diagnose and roll back
 
-Run these checks on Kali/XFCE/X11 before tagging a production release.
+1. Run `kali-splash-pro doctor --refresh`. Check configuration, startup and GPU status. Use `kali-splash-pro repair` if a portable shortcut still refers to a checkout.
+2. Run `kali-splash-pro preview --json "/path/to/video.mp4"`. Inspect the reported decoder and renderer. If strict playback stops, check whether the file’s codec, profile, pixel format and dimensions fit the GPU. On Pascal, AV1 requires an explicitly authorized offline CPU decode before re-encoding.
+3. Run `kali-splash-pro play --json` to test live monitor assignments without ending your session. Press Escape with a splash window focused. `kali-splash-pro stop` can stop playback from another terminal in the same graphical session.
+4. Use `kali-splash-pro cache info` to inspect offline copies. If an entry is left incomplete after interruption, `kali-splash-pro optimize --retry` restarts it from the original.
+5. View **Diagnostics → Open logs** or inspect `$XDG_STATE_HOME/kali-splash-pro/playback.log` (default XDG state is `~/.local/state`). Logs rotate by size; command status uses brief failure descriptions.
 
-## Install / Repair
+If X11 is available but the desktop failed to place a window, determine whether the requested connector still exists using `xrandr --current`. Wayland compositors own window placement. Prefer unassigned previews when the compositor cannot pin a window.
 
-```bash
-./install.sh
+For a failed **portable** upgrade, run `kali-splash-pro rollback`, then verify the restored shortcut and startup with `kali-splash-pro status`. If your launcher is missing, launch `./install.sh --dry-run` from the verified portable source or use that copy’s rollback entry point:
+
+```sh
+/usr/bin/python3 -m kali_splash rollback --backup BACKUP_ID
 ```
 
-Expected:
+Run the module from the extracted archive or worktree. To restore that snapshot’s configuration too, add `--restore-config`. Backups live under `$XDG_STATE_HOME/kali-splash-pro/install-backups`; look for folders with timestamped names. A distro-package rollback uses the distribution package manager instead.
 
-- Dependencies are reported present or installed successfully.
-- `~/.local/share/applications/kali-splash-pro.desktop` exists.
-- Existing `~/.config/autostart/kali-splash-startup.desktop` is repaired to this checkout.
-- No legacy `~/.config/systemd/user/kali-splash.service` remains.
-
-## Health Check
-
-```bash
-./check.sh
-```
-
-Expected:
-
-- Python syntax checks pass.
-- `python3`, `mpv`, `xdotool`, `xrandr`, `xset`, and `python3-tk` pass.
-- Config is valid JSON.
-- Video paths exist.
-- Autostart validates and points to this checkout.
-
-## Manager Smoke Test
-
-```bash
-python3 src/manager.py
-```
-
-Expected:
-
-- Window opens without terminal traceback.
-- Monitor list appears.
-- Add, remove, clear, and reorder playlist items for a monitor.
-- Shuffle checkbox saves to `config.json`.
-- Dependency chips are green for installed tools.
-- Enable/Disable Autostart updates status.
-- View Logs opens and refreshes cleanly.
-- Preview launches mpv for the selected playlist item, or a playlist pick if none is selected.
-
-### Folder import and playlist persistence
-
-- Select **Add Folder** for a folder containing more than nine supported videos, including names with spaces and mixed-case extensions.
-- Confirm every direct child video appears in the playlist and the view scrolls to the last new entry.
-- Save with an old unavailable path still present; confirm the new entries save and the unavailable path is retained with a status message.
-- Preview representative hardware-decoded and software-decoded video formats and confirm the mpv GPU output initializes.
-- Click **Optimize for GPU** for AV1 entries; confirm copies appear in `~/.cache/kali-splash-pro/h264/` and the source files remain unchanged.
-- Preview an optimized clip and confirm mpv reports NVDEC hardware decoding; startup should prefer the optimized copy while it exists.
-
-## Player Smoke Test
-
-```bash
-python3 src/player.py
-```
-
-Expected:
-
-- One selected video opens per configured monitor.
-- Video is fullscreen and on top.
-- The player exits after playback.
-- `splash_debug.log` records start, display readiness, launches, and finish.
-
-## Autostart Reboot Test
-
-1. Enable autostart in the Manager.
-2. Reboot into Kali XFCE/X11.
-3. Confirm one configured video plays per monitor at session startup.
-4. Run `./check.sh` after login and confirm no warnings.
+The legacy cache under `$XDG_CACHE_HOME/kali-splash-pro/h264` is separate from the new cache. You can keep it if you intend to roll back to version 1.

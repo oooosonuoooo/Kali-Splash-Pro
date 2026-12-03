@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kali Splash Pro
+Comment=Set up a video splash for your desktop session
+Exec=kali-splash-pro gui
+Icon=kali-splash-pro
+Terminal=false
+Categories=Settings;
+StartupNotify=true

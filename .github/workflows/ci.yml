@@ -1,0 +1,140 @@
+name: Verify
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - 'upgrade/**'
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.11', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install test tools
+        run: |
+          python -m pip install -r requirements-ci.txt
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            ffmpeg mpv python3-tk x11-utils x11-xserver-utils xauth xvfb
+      - name: Check syntax and run tests with an isolated X server
+        run: |
+          python -m compileall -q kali_splash tools tests
+          python -m py_compile tools/kali-splash-pro
+          xvfb-run -a python -c 'import tkinter; root = tkinter.Tk(); root.destroy()'
+          xvfb-run -a python -m coverage run -m unittest discover -s tests -v
+      - name: Smoke test the runner's actual MPV
+        run: |
+          workspace="$(mktemp -d "$RUNNER_TEMP/ksp-playback.XXXXXX")"
+          mkdir -m 700 "$workspace/run"
+          mkdir -m 700 -p "$workspace/config/kali-splash-pro"
+          printf '%s\n' '{"version":2,"gpu_mode":"compatibility"}' \
+            > "$workspace/config/kali-splash-pro/config.json"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i 'testsrc2=s=320x180:r=15' \
+            -t 2 -c:v libx264 -threads 1 -pix_fmt yuv420p -an "$workspace/fixture.mp4"
+          timeout --kill-after=2s 20s xvfb-run -a env XDG_SESSION_TYPE=x11 \
+            XDG_RUNTIME_DIR="$workspace/run" XDG_CONFIG_HOME="$workspace/config" \
+            XDG_CACHE_HOME="$workspace/cache" XDG_STATE_HOME="$workspace/state" \
+            XDG_DATA_HOME="$workspace/data" \
+            python -m kali_splash preview "$workspace/fixture.mp4" --duration 8 --json
+      - name: Report coverage
+        run: |
+          python -m coverage report
+          python -m coverage xml -o coverage.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-python-${{ matrix.python-version }}
+          path: coverage.xml
+          if-no-files-found: error
+          overwrite: true
+
+  lint-security:
+    name: Lint, type check and security scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Install quality tools
+        run: |
+          python -m pip install -r requirements-ci.txt
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y shellcheck
+      - name: Lint and type check
+        run: |
+          ruff check kali_splash tools tests
+          ruff format --check kali_splash tools tests
+          mypy
+          shellcheck install.sh uninstall.sh check.sh packaging/screensaver/kali-splash-pro
+      - name: Audit code and Python build dependencies
+        run: |
+          bandit -q -r -ll -iii kali_splash tools
+          pip-audit --strict --progress-spinner off -r requirements-ci.txt
+      - name: Check Git history for credentials
+        run: |
+          curl --fail --silent --show-error --location --output "$RUNNER_TEMP/gitleaks.tgz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          printf '%s  %s\n' 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+            "$RUNNER_TEMP/gitleaks.tgz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --log-opts=--all
+
+  package:
+    name: Build and validate distributions
+    needs: [test, lint-security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install package tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y cpio desktop-file-utils rpm rpm2cpio
+      - name: Build portable, Debian and RPM packages
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            git merge-base --is-ancestor HEAD origin/main
+            python3 tools/build_release.py --rpm --tag "$GITHUB_REF_NAME"
+          else
+            python3 tools/build_release.py --rpm
+          fi
+          python3 tools/validate_release.py --rpm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: |
+            dist/kali-splash-pro*.tar.gz
+            dist/kali-splash-pro*.deb
+            dist/kali-splash-pro*.rpm
+            dist/SHA256SUMS
+          if-no-files-found: error
+          overwrite: true

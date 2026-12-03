@@ -5,7 +5,7 @@
 Backup created before edits:
 
 ```text
-/home/sonu/Downloads/New Folder/Kali-Splash-Pro.backup-20260703-095815.tar.gz
+~/Downloads/New Folder/Kali-Splash-Pro.backup-20260703-095815.tar.gz
 ```
 
 Remote state checked:

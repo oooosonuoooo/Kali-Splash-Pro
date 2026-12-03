@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kali Splash Pro
+Comment=Play an assigned video inside the Xfce screensaver window
+Exec=/usr/libexec/xfce4-screensaver/kali-splash-pro
+TryExec=/usr/libexec/xfce4-screensaver/kali-splash-pro
+OnlyShowIn=XFCE;
+NoDisplay=true
+Categories=Screensaver;
