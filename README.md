@@ -22,17 +22,17 @@ The dependency step requests administrator privileges only for missing distribut
 Release assets also include a Debian package and an RPM. They install the program and launcher system-wide. Each account manages its own playlists, caches, permissions and autostart.
 
 ```sh
-sudo apt install ./kali-splash-pro_2.0.4_all.deb
+sudo apt install ./kali-splash-pro_2.0.5_all.deb
 kali-splash-pro enable
 ```
 
 Run `sha256sum --check SHA256SUMS` from the release download directory. For provenance verification, install the GitHub CLI and use:
 
 ```sh
-gh attestation verify kali-splash-pro-2.0.4-linux.tar.gz \
+gh attestation verify kali-splash-pro-2.0.5-linux.tar.gz \
   --repo oooosonuoooo/Kali-Splash-Pro \
   --signer-workflow oooosonuoooo/Kali-Splash-Pro/.github/workflows/release.yml \
-  --source-ref refs/tags/v2.0.4 --deny-self-hosted-runners
+  --source-ref refs/tags/v2.0.5 --deny-self-hosted-runners
 ```
 
 ### Upgrade from version 1

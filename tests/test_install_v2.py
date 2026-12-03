@@ -29,7 +29,7 @@ class InstallerRecoveryTests(unittest.TestCase):
             original = b'{"profile":"balanced"}\n'
             atomic_write(paths.config, original)
             first = install.install(paths, ROOT, enable=True)
-            self.assertIn("StartupWMClass=KaliSplashPro", paths.desktop.read_text())
+            self.assertIn("StartupWMClass=Kalisplashpro", paths.desktop.read_text())
             rollback_marker = paths.state / "last-install-backup"
             expected = Path(first["backup"]).name
             self.assertEqual(rollback_marker.read_text().strip(), expected)

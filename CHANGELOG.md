@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.5
+
+- Publish a native app icon at standard window sizes and match the XFCE launcher to the live window class.
+- Keep the bundled Kali Splash Pro logo visible in the manager header.
+
 ## 2.0.4
 
 - Keep the bundled manager logo compatible with portable updates from earlier 2.0.x releases.

@@ -84,7 +84,12 @@ class Manager:
         root.title("Kali Splash Pro")
         self.app_icon = tk.PhotoImage(master=root, data=APP_ICON_DATA)
         self.app_logo = self.app_icon.subsample(4, 4)
-        root.iconphoto(True, self.app_icon)
+        self.window_icons = (
+            self.app_logo,
+            self.app_icon.subsample(8, 8),
+            self.app_icon.subsample(16, 16),
+        )
+        root.iconphoto(True, *self.window_icons)
         root.geometry("1060x720")
         root.minsize(820, 580)
         root.protocol("WM_DELETE_WINDOW", self.close)
