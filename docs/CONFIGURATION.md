@@ -23,7 +23,7 @@ Optional text overlay tokens are `{username}`, `{hostname}`, `{date}`, `{time}`,
 
 ## Built-in profiles
 
-The displayed sizes are ceilings for optimized outputs. The optimizer preserves aspect ratio and avoids unnecessary conversion or upscaling. Video files are muted by default.
+The displayed sizes are ceilings for optimized outputs. The optimizer preserves aspect ratio and avoids unnecessary conversion or upscaling. Video files are muted by default. When audio is enabled, the editor's volume multiplier adjusts linear audio gain for both direct playback and optimized copies that retain audio, up to a 2× maximum. If MPV cannot set a bounded amplification limit, direct playback uses 1× gain and reports the limitation. If MPV cannot set volume, playback stays muted and reports that limitation. A selected device uses MPV's silent fallback when unavailable; if MPV cannot verify that option, playback stays muted.
 
 | Profile | Size | FPS | Target kb/s | Splash limit | Scaling |
 | --- | --- | ---: | ---: | ---: | --- |

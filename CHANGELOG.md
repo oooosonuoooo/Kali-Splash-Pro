@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2
+
+- Match editor audio gains in MPV playback and optimized copies, with bounded amplification and safe mute fallbacks.
+- Make the owned-player cleanup regression test tolerate slower startup on a loaded workstation.
+- Clarify the verified input-transparency limits of the optional X11 wallpaper.
+
 ## 2.0.1
 
 - Fixed Compatibility playback when selecting software decode or when no verified GPU decoder is available.
