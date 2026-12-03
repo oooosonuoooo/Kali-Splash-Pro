@@ -1,3 +1,3 @@
 """Kali Splash Pro desktop personalization."""
 
-__version__ = "2.0.3"
+__version__ = "2.0.4"

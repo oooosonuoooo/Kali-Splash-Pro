@@ -80,7 +80,7 @@ def check_portable(asset: Path, temp: Path, version: str) -> None:
     for path in (
         package / "install.sh",
         package / "tools" / f"{APP_NAME}.svg",
-        package / "kali_splash/app_icon.png",
+        package / "kali_splash/branding.py",
     ):
         if not path.is_file():
             raise ValueError(f"Portable package is missing {path.name}")
@@ -147,7 +147,7 @@ def check_system_package(asset: Path, root: Path, version: str) -> None:
         )
     for path in (
         SYSTEM_PAYLOAD / "__init__.py",
-        SYSTEM_PAYLOAD / "app_icon.png",
+        SYSTEM_PAYLOAD / "branding.py",
         SYSTEM_COMMAND,
         DESKTOP,
         ICON,

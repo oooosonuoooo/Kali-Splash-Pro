@@ -35,7 +35,7 @@ PORTABLE_FILES = {
     f"tools/{APP_ID}",
     f"tools/{APP_ID}.svg",
 }
-SOURCE_SUFFIXES = {".py", ".conf", ".glsl", ".lua", ".png"}
+SOURCE_SUFFIXES = {".py", ".conf", ".glsl", ".lua"}
 BACKUP_NAME = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-z0-9_]+\Z")
 
 

@@ -18,6 +18,7 @@ from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 from typing import Any
 
 from . import __version__, config, library, theme
+from .branding import APP_ICON_DATA
 from .install import autostart_status, repair_shortcuts, set_autostart
 from .paths import Paths, private_directory
 from .theme import PALETTES
@@ -81,9 +82,7 @@ class Manager:
         self.selection_preview_id: str | None = None
         self.palette: dict[str, str] = {}
         root.title("Kali Splash Pro")
-        self.app_icon = tk.PhotoImage(
-            master=root, file=str(Path(__file__).with_name("app_icon.png"))
-        )
+        self.app_icon = tk.PhotoImage(master=root, data=APP_ICON_DATA)
         self.app_logo = self.app_icon.subsample(4, 4)
         root.iconphoto(True, self.app_icon)
         root.geometry("1060x720")

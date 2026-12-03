@@ -66,8 +66,9 @@ class InstallerRecoveryTests(unittest.TestCase):
             )
             self.assertEqual(version.strip(), __version__)
             self.assertTrue((extracted / "kali_splash/cli.py").is_file())
-            self.assertTrue((extracted / "kali_splash/app_icon.png").is_file())
-            self.assertTrue((source / "kali_splash/app_icon.png").is_file())
+            self.assertTrue((extracted / "kali_splash/branding.py").is_file())
+            self.assertFalse((extracted / "kali_splash/app_icon.png").exists())
+            self.assertTrue((source / "kali_splash/branding.py").is_file())
 
     def test_icon_cache_refreshes_only_a_stale_user_hicolor_cache(self):
         with tempfile.TemporaryDirectory() as temporary:
