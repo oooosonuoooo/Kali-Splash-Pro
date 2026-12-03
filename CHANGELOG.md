@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.4
+
+- Keep the bundled manager logo compatible with portable updates from earlier 2.0.x releases.
+
 ## 2.0.3
 
 - Show the Kali Splash Pro logo in the manager and provide its window icon for desktop taskbar grouping.
