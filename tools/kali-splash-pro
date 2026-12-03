@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import os
+import sys
+from pathlib import Path
+
+location = Path(__file__).resolve().parent
+source = location.parent if location.name == "tools" else location
+if not (source / "kali_splash").is_dir():
+    source = Path("/usr/lib/kali-splash-pro")
+sys.path.insert(0, os.fspath(source))
+
+from kali_splash.cli import main  # noqa: E402
+
+raise SystemExit(main())

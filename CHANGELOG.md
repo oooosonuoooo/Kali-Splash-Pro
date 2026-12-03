@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0
+
+- Replaced the login player with bounded, GPU-verified MPV playback through process-owned IPC and per-session locking.
+- Added hardware probes, explicit GPU fallback policies, per-display settings, named performance profiles, and portable XDG migration.
+- Added offline GPU-capable conversion, a recoverable optimization queue, a versioned 1 GiB default cache and active-reader protection.
+- Rebuilt the Tk manager with display, library, editor, optimization, cache, appearance, diagnostics and settings views.
+- Added a CLI, optional scheduling and welcome text, rotating local logs, and a verified portable updater with rollback.
+- Added asynchronous media previews, offline GPU compatibility checks, logo overlays and opt-in personalization modules.
+- Added Debian, RPM and portable release artifacts, CI, GUI and integration tests, launch validation, hardware benchmarks and documentation.
+
 ## 2026-10-20
 
 - Added folder import for all supported video files, with no item limit and automatic scrolling to newly added entries.
