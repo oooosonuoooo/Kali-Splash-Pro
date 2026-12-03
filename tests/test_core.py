@@ -128,6 +128,25 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(library.scan(root), [str(root / "Ä-WIDE.MP4")])
             self.assertEqual(library.scan(sub, True), [str(sub / "another file.webm")])
 
+    def test_dated_overnight_schedule_applies_to_its_start_date(self):
+        raw = config.normalize(
+            {
+                "version": 2,
+                "schedules": [
+                    {
+                        "date": "2026-12-02",
+                        "from": "22:00",
+                        "until": "04:00",
+                        "profile": "cinematic",
+                    },
+                ],
+            }
+        )
+        self.assertEqual(library.scheduled(raw, datetime(2026, 12, 2, 1))["profile"], "automatic")
+        self.assertEqual(library.scheduled(raw, datetime(2026, 12, 2, 23))["profile"], "cinematic")
+        self.assertEqual(library.scheduled(raw, datetime(2026, 12, 3, 1))["profile"], "cinematic")
+        self.assertEqual(library.scheduled(raw, datetime(2026, 12, 3, 23))["profile"], "automatic")
+
     def test_schedule_uses_previous_weekday_after_midnight(self):
         raw = config.normalize(
             {

@@ -6,7 +6,7 @@ import json
 import os
 import random
 import threading
-from datetime import datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +38,6 @@ def scan(folder: Path, recursive: bool = False, cancel: threading.Event | None =
 
 
 def _active(rule: dict[str, Any], now: datetime) -> bool:
-    if rule["date"] and rule["date"] != now.date().isoformat():
-        return False
     try:
         start = time.fromisoformat(rule["from"]) if rule["from"] else time.min
         end = time.fromisoformat(rule["until"]) if rule["until"] else time.max
@@ -48,10 +46,14 @@ def _active(rule: dict[str, Any], now: datetime) -> bool:
     current = now.time()
     if start.tzinfo is not None or end.tzinfo is not None:
         return False
-    weekday = now.weekday()
+    schedule_date = now.date()
     if start > end and current <= end:
-        weekday = (weekday - 1) % 7
-    if rule["weekdays"] and weekday not in rule["weekdays"]:
+        if schedule_date == date.min:
+            return False
+        schedule_date -= timedelta(days=1)
+    if rule["date"] and rule["date"] != schedule_date.isoformat():
+        return False
+    if rule["weekdays"] and schedule_date.weekday() not in rule["weekdays"]:
         return False
     return start <= current <= end if start <= end else current >= start or current <= end
 
