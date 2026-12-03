@@ -168,7 +168,7 @@ def _desktop_file(executable: Path, *, autostart: bool, enabled: bool = True) ->
     else:
         lines += [
             "Icon=kali-splash-pro",
-            "Categories=Settings;AudioVideo;Player;",
+            "Categories=Settings;",
             "StartupNotify=true",
         ]
     return ("\n".join(lines) + "\n").encode()

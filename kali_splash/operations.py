@@ -114,12 +114,17 @@ def _playback_options(
 
     quality = config.profile_for(settings, getattr(hardware, "recommended_profile", "balanced"))
     quality.update(values)
+    mode = effective_mode(settings, hardware)
     decoder = quality["decoder"]
-    if decoder == "auto" and hardware:
-        decoder = hardware.decoder or "auto"
+    if decoder == "none":
+        decoder = "no"
+    elif decoder == "auto":
+        known_decoder = getattr(hardware, "decoder", None)
+        decoder = known_decoder or ("no" if mode == "compatibility" else "auto")
+    scale = quality["scaling"]
     overlay = _overlay(settings.get("overlay", ""), hardware)
     return PlaybackOptions(
-        mode=effective_mode(settings, hardware),
+        mode=mode,
         decoder=decoder,
         allow_software=settings["allow_software"],
         max_seconds=duration if duration is not None else float(quality["timeout"]),
@@ -128,7 +133,7 @@ def _playback_options(
         fullscreen=fullscreen or not preview,
         mute=not quality["audio"],
         audio_device=settings.get("audio_device") or None,
-        scaler=quality["scaling"],
+        scaler="bicubic_fast" if scale == "bicubic" else scale,
         gpu_api=quality.get("gpu_api", "opengl"),
         synchronized=settings["synchronized"],
         renderer="gpu-next" if quality["name"] in ("high-quality", "cinematic") else "gpu",

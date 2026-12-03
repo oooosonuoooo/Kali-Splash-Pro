@@ -12,8 +12,9 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from kali_splash import config, install, library, theme
+from kali_splash import __version__, config, install, library, theme
 from kali_splash.cli import main
+from kali_splash.operations import _playback_options
 from kali_splash.paths import Paths, atomic_write, private_directory
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -147,6 +148,27 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(library.scheduled(raw, datetime(2026, 12, 3, 1))["profile"], "cinematic")
         self.assertEqual(library.scheduled(raw, datetime(2026, 12, 3, 23))["profile"], "automatic")
 
+    def test_compatibility_decoding_and_scaling_reach_mpv_with_valid_names(self):
+        settings = config.normalize(
+            {
+                "version": 2,
+                "profile": "custom",
+                "gpu_mode": "compatibility",
+                "custom": {"decoder": "none", "scaling": "bicubic"},
+            }
+        )
+        options = _playback_options(
+            settings, None, {}, preview=True, fullscreen=False, duration=None
+        )
+        self.assertEqual(options.decoder, "no")
+        self.assertEqual(options.scaler, "bicubic_fast")
+        self.assertTrue(options.permits_software)
+        settings["custom"]["decoder"] = "auto"
+        options = _playback_options(
+            settings, None, {}, preview=True, fullscreen=False, duration=None
+        )
+        self.assertEqual(options.decoder, "no")
+
     def test_schedule_uses_previous_weekday_after_midnight(self):
         raw = config.normalize(
             {
@@ -241,7 +263,7 @@ class InstallerTests(unittest.TestCase):
                 text=True,
                 check=True,
             )
-            self.assertEqual(launched.stdout.strip(), "2.0.0")
+            self.assertEqual(launched.stdout.strip(), __version__)
             if __import__("shutil").which("desktop-file-validate"):
                 subprocess.run(
                     ["desktop-file-validate", paths.desktop, paths.autostart], check=True
