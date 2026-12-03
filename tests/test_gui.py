@@ -26,7 +26,7 @@ class ManagerSmokeTests(unittest.TestCase):
         from kali_splash.hardware import HardwareProfile
 
         try:
-            root = tk.Tk()
+            root = tk.Tk(className="KaliSplashPro", baseName="kali-splash-pro")
         except tk.TclError as exc:
             self.skipTest(str(exc))
         root.withdraw()
@@ -49,6 +49,10 @@ class ManagerSmokeTests(unittest.TestCase):
                 patch("kali_splash.hardware.detect_hardware", return_value=HardwareProfile()),
             ):
                 app = Manager(root, paths)
+                self.assertEqual((app.app_icon.width(), app.app_icon.height()), (256, 256))
+                self.assertEqual((app.app_logo.width(), app.app_logo.height()), (64, 64))
+                self.assertEqual(tuple(app.logo_label.cget("image")), (str(app.app_logo),))
+                self.assertEqual(root.tk.call("tk", "appname"), "kaliSplashPro")
                 source = home / "splash ü.mp4"
                 source.touch()
 

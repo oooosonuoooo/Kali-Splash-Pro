@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.3
+
+- Show the Kali Splash Pro logo in the manager and provide its window icon for desktop taskbar grouping.
+- Refresh the per-user hicolor icon cache when installing or repairing the launcher.
+- Include the bundled PNG logo in portable, Debian and RPM releases.
+
 ## 2.0.2
 
 - Match editor audio gains in MPV playback and optimized copies, with bounded amplification and safe mute fallbacks.

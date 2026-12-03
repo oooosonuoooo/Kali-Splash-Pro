@@ -81,6 +81,11 @@ class Manager:
         self.selection_preview_id: str | None = None
         self.palette: dict[str, str] = {}
         root.title("Kali Splash Pro")
+        self.app_icon = tk.PhotoImage(
+            master=root, file=str(Path(__file__).with_name("app_icon.png"))
+        )
+        self.app_logo = self.app_icon.subsample(4, 4)
+        root.iconphoto(True, self.app_icon)
         root.geometry("1060x720")
         root.minsize(820, 580)
         root.protocol("WM_DELETE_WINDOW", self.close)
@@ -94,12 +99,14 @@ class Manager:
         self.apply_style()
         self.shell = ttk.Frame(root, padding=18)
         self.shell.pack(fill="both", expand=True)
-        heading = ttk.Frame(self.shell)
-        heading.pack(fill="x", pady=(0, 18))
-        ttk.Label(heading, text="Kali Splash Pro", style="Title.TLabel").pack(side="left")
-        ttk.Label(heading, text=__version__, style="Muted.TLabel").pack(side="left", padx=14)
-        ttk.Button(heading, text="Preview", command=self.start_preview).pack(side="right")
-        ttk.Button(heading, text="Stop splash", command=self.stop_all_playback).pack(
+        self.heading = ttk.Frame(self.shell)
+        self.heading.pack(fill="x", pady=(0, 18))
+        self.logo_label = ttk.Label(self.heading, image=self.app_logo)
+        self.logo_label.pack(side="left", padx=(0, 10))
+        ttk.Label(self.heading, text="Kali Splash Pro", style="Title.TLabel").pack(side="left")
+        ttk.Label(self.heading, text=__version__, style="Muted.TLabel").pack(side="left", padx=14)
+        ttk.Button(self.heading, text="Preview", command=self.start_preview).pack(side="right")
+        ttk.Button(self.heading, text="Stop splash", command=self.stop_all_playback).pack(
             side="right", padx=6
         )
         area = ttk.Frame(self.shell)
@@ -2274,7 +2281,7 @@ class Manager:
 
 def run(paths: Paths) -> None:
     try:
-        root = tk.Tk()
+        root = tk.Tk(className="KaliSplashPro", baseName="kali-splash-pro")
     except tk.TclError as exc:
         raise RuntimeError(str(exc)) from exc
     try:

@@ -77,7 +77,11 @@ def check_portable(asset: Path, temp: Path, version: str) -> None:
             seen.add(path)
         archive.extractall(temp, filter="data")
     package = temp / name
-    for path in (package / "install.sh", package / "tools" / f"{APP_NAME}.svg"):
+    for path in (
+        package / "install.sh",
+        package / "tools" / f"{APP_NAME}.svg",
+        package / "kali_splash/app_icon.png",
+    ):
         if not path.is_file():
             raise ValueError(f"Portable package is missing {path.name}")
     boot_cli(package / "tools" / APP_NAME, temp, package)
@@ -143,6 +147,7 @@ def check_system_package(asset: Path, root: Path, version: str) -> None:
         )
     for path in (
         SYSTEM_PAYLOAD / "__init__.py",
+        SYSTEM_PAYLOAD / "app_icon.png",
         SYSTEM_COMMAND,
         DESKTOP,
         ICON,

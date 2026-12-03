@@ -1,6 +1,7 @@
 """Focused regressions for recoverable installation and release payload validation."""
 
 import io
+import os
 import subprocess
 import tarfile
 import tempfile
@@ -28,6 +29,7 @@ class InstallerRecoveryTests(unittest.TestCase):
             original = b'{"profile":"balanced"}\n'
             atomic_write(paths.config, original)
             first = install.install(paths, ROOT, enable=True)
+            self.assertIn("StartupWMClass=KaliSplashPro", paths.desktop.read_text())
             rollback_marker = paths.state / "last-install-backup"
             expected = Path(first["backup"]).name
             self.assertEqual(rollback_marker.read_text().strip(), expected)
@@ -64,6 +66,63 @@ class InstallerRecoveryTests(unittest.TestCase):
             )
             self.assertEqual(version.strip(), __version__)
             self.assertTrue((extracted / "kali_splash/cli.py").is_file())
+            self.assertTrue((extracted / "kali_splash/app_icon.png").is_file())
+            self.assertTrue((source / "kali_splash/app_icon.png").is_file())
+
+    def test_icon_cache_refreshes_only_a_stale_user_hicolor_cache(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = Paths(
+                root / "config", root / "data", root / "cache", root / "state", root / "home", None
+            )
+            theme_dir = paths.data_home / "icons/hicolor"
+            icon = theme_dir / "scalable/apps/kali-splash-pro.svg"
+            icon.parent.mkdir(parents=True)
+            icon.write_text("<svg/>")
+            cache = theme_dir / "icon-theme.cache"
+            cache.write_bytes(b"stale")
+            os.utime(cache, (1, 1))
+            with (
+                patch(
+                    "kali_splash.install.shutil.which",
+                    return_value="/usr/bin/gtk-update-icon-cache",
+                ),
+                patch("kali_splash.install.subprocess.run") as run,
+            ):
+                install._refresh_icon_cache(paths)
+            run.assert_called_once_with(
+                [
+                    "/usr/bin/gtk-update-icon-cache",
+                    "--force",
+                    "--ignore-theme-index",
+                    str(theme_dir),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=8,
+                check=False,
+            )
+
+    def test_icon_cache_refresh_skips_symlinked_hicolor_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = Paths(
+                root / "config", root / "data", root / "cache", root / "state", root / "home", None
+            )
+            icons = paths.data_home / "icons"
+            icons.mkdir(parents=True)
+            external = root / "external"
+            external.mkdir()
+            (icons / "hicolor").symlink_to(external)
+            with (
+                patch(
+                    "kali_splash.install.shutil.which",
+                    return_value="/usr/bin/gtk-update-icon-cache",
+                ),
+                patch("kali_splash.install.subprocess.run") as run,
+            ):
+                install._refresh_icon_cache(paths, force=True)
+            run.assert_not_called()
 
     def test_archive_with_an_out_of_scope_regular_member_is_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:
