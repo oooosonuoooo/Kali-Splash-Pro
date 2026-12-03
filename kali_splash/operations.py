@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import signal
 import threading
@@ -158,7 +159,9 @@ def _edit_options(options: Any, edits: dict[str, Any], *, optimized: bool) -> An
             brightness=round(100 * edits.get("brightness", 0.0)),
             contrast=round(100 * (edits.get("contrast", 1.0) - 1.0)),
             saturation=min(100, round(100 * (edits.get("saturation", 1.0) - 1.0))),
-            volume=min(100, round(100 * edits.get("volume", 1.0))),
+            # mpv cubes the normalized mixer level. The editor and FFmpeg
+            # recipes instead express volume as a linear sample multiplier.
+            volume=100 * math.cbrt(edits.get("volume", 1.0)),
             fade_in=edits.get("fade_in", options.fade_in),
             fade_out=edits.get("fade_out", options.fade_out),
         )

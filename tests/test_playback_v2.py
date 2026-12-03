@@ -13,17 +13,24 @@ from unittest.mock import patch
 
 from kali_splash.display import DisplaySession, Monitor, detect_displays, parse_xrandr, session_key
 from kali_splash.mpv import build_command
+from kali_splash.operations import _edit_options
 from kali_splash.playback import PlaybackOptions, PlaybackTarget, is_playing, play, stop
 from kali_splash.playback_control import PlaybackBusy, owned_endpoint
 
 
 def modern_options():
-    cmd = build_command(
-        "/usr/bin/mpv", "x11", Monitor("DP-1"), PlaybackOptions(crop="64x32+0+0"), 4, 5
+    commands = (
+        build_command("/usr/bin/mpv", "x11", Monitor("DP-1"), options, 4, 5)
+        for options in (
+            PlaybackOptions(crop="64x32+0+0"),
+            PlaybackOptions(mute=False, volume=120),
+        )
     )
     return frozenset(
-        arg.split("=", 1)[0].removeprefix("--").removeprefix("no-") for arg in cmd[1:-2]
-    )
+        arg.split("=", 1)[0].removeprefix("--").removeprefix("no-")
+        for cmd in commands
+        for arg in cmd[1:-2]
+    ) | {"audio-device", "audio-fallback-to-null"}
 
 
 MPV_FIXTURE = r"""
@@ -62,6 +69,10 @@ if "edited" in name:
                 "--fullscreen=yes"}
     if not expected.issubset(sys.argv[1:]):
         emit("end-file", reason="error", file_error="missing edit or inherited launch option")
+        sys.exit(2)
+if "audio-limited" in name:
+    if "--volume=100" not in sys.argv or any(arg.startswith("--volume-max=") for arg in sys.argv):
+        emit("end-file", reason="error", file_error="unsupported audio amplification was requested")
         sys.exit(2)
 if "idle" not in name:
     renderer = "llvmpipe (LLVM)" if "cpu-renderer" in name else "Test GPU"
@@ -156,6 +167,103 @@ class CommandTests(unittest.TestCase):
         self.assertIn("--vo=gpu-next", cmd)
         self.assertEqual(cmd[-2:], ["--", "fdclose://5"])
 
+    def test_editor_volume_is_a_linear_multiplier_and_only_boost_sets_the_cap(self):
+        base = PlaybackOptions(mute=False)
+        for gain in (0.0, 0.5, 1.0, 1.5, 2.0):
+            with self.subTest(gain=gain):
+                settings = _edit_options(base, {"volume": gain}, optimized=False)
+                cmd = build_command("/usr/bin/mpv", "x11", Monitor("DP-1"), settings, 4, 5)
+                volume = next(
+                    value.removeprefix("--volume=")
+                    for value in cmd
+                    if value.startswith("--volume=")
+                )
+                self.assertAlmostEqual((float(volume) / 100) ** 3, gain, places=6)
+                caps = [
+                    value.removeprefix("--volume-max=")
+                    for value in cmd
+                    if value.startswith("--volume-max=")
+                ]
+                self.assertEqual(bool(caps), gain > 1)
+                if caps:
+                    self.assertAlmostEqual(float(caps[0]) / 100, 2 ** (1 / 3), places=6)
+        with self.assertRaises(ValueError):
+            PlaybackOptions(mute=False, volume=200)
+        optimized = _edit_options(base, {"volume": 2.0}, optimized=True)
+        cmd = build_command("/usr/bin/mpv", "x11", Monitor("DP-1"), optimized, 4, 5)
+        self.assertIn("--volume=100", cmd)
+        self.assertFalse(any(arg.startswith("--volume-max=") for arg in cmd))
+
+    def test_default_mute_never_sets_boost_or_opens_the_configured_output(self):
+        settings = _edit_options(
+            PlaybackOptions(audio_device="null"), {"volume": 2.0}, optimized=False
+        )
+        cmd = build_command("/usr/bin/mpv", "x11", Monitor("DP-1"), settings, 4, 5)
+        self.assertIn("--aid=no", cmd)
+        self.assertIn("--mute=yes", cmd)
+        self.assertFalse(any(arg.startswith("--volume-max=") for arg in cmd))
+        self.assertNotIn("--audio-device=null", cmd)
+
+    def test_unavailable_explicit_audio_output_keeps_playback_muted(self):
+        settings = PlaybackOptions(mute=False, audio_device="null")
+        cmd = build_command(
+            "/usr/bin/mpv",
+            "x11",
+            Monitor("DP-1"),
+            settings,
+            4,
+            5,
+            available=modern_options() - {"audio-device"},
+        )
+        self.assertIn("--aid=no", cmd)
+        self.assertNotIn("--audio-device=null", cmd)
+
+    def test_explicit_audio_output_falls_back_to_silence_if_device_is_unavailable(self):
+        settings = PlaybackOptions(mute=False, audio_device="pulse/missing-device")
+        cmd = build_command(
+            "/usr/bin/mpv",
+            "x11",
+            Monitor("DP-1"),
+            settings,
+            4,
+            5,
+            available=modern_options(),
+        )
+        self.assertIn("--audio-device=pulse/missing-device", cmd)
+        self.assertIn("--audio-fallback-to-null=yes", cmd)
+
+    def test_explicit_audio_output_requires_known_null_fallback_support(self):
+        settings = PlaybackOptions(mute=False, audio_device="null")
+        for available in (None, modern_options() - {"audio-fallback-to-null"}):
+            with self.subTest(available=available is None):
+                cmd = build_command(
+                    "/usr/bin/mpv",
+                    "x11",
+                    Monitor("DP-1"),
+                    settings,
+                    4,
+                    5,
+                    available=available,
+                )
+                self.assertIn("--mute=yes", cmd)
+                self.assertIn("--aid=no", cmd)
+                self.assertNotIn("--audio-device=null", cmd)
+
+    def test_unavailable_audio_volume_option_keeps_playback_muted(self):
+        settings = PlaybackOptions(mute=False)
+        cmd = build_command(
+            "/usr/bin/mpv",
+            "x11",
+            Monitor("DP-1"),
+            settings,
+            4,
+            5,
+            available=modern_options() - {"volume"},
+        )
+        self.assertIn("--mute=yes", cmd)
+        self.assertIn("--aid=no", cmd)
+        self.assertNotIn("--volume=100", cmd)
+
     def test_requires_hardware_unless_software_is_authorized(self):
         with self.assertRaises(ValueError):
             PlaybackOptions(decoder="no")
@@ -234,6 +342,23 @@ class PlaybackTests(unittest.TestCase):
             runtime_dir=self.runtime,
             session=self.display,
         )
+
+    def test_unavailable_amplification_keeps_video_at_unity_and_reports_it(self):
+        older_mpv = " ".join(modern_options() - {"volume-max"})
+        with patch.dict(os.environ, {"KSP_FIXTURE_FLAGS": older_mpv}):
+            report = self.run_play(*self.media("audio-limited"), mute=False, volume=120)
+        self.assertTrue(report.ok)
+        self.assertIn("1× audio gain", report.results[0].audio_warning)
+        self.assertEqual(
+            report.as_dict()["results"][0]["audio_warning"], report.results[0].audio_warning
+        )
+
+    def test_unavailable_audio_volume_keeps_playback_muted_and_reports_it(self):
+        older_mpv = " ".join(modern_options() - {"volume"})
+        with patch.dict(os.environ, {"KSP_FIXTURE_FLAGS": older_mpv}):
+            report = self.run_play(*self.media("audio-no-volume"), mute=False, volume=100)
+        self.assertTrue(report.ok)
+        self.assertIn("Playback is muted", report.results[0].audio_warning)
 
     def test_falls_through_missing_corrupt_and_software_only_candidates(self):
         corrupt, software, good = self.media("bad-file", "software", "space and é")
@@ -379,11 +504,19 @@ class PlaybackTests(unittest.TestCase):
             env=env,
         ) as worker:
             try:
-                for _ in range(100):
-                    if pidfile.exists() and pidfile.stat().st_size:
+                child = None
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    try:
+                        child = int(pidfile.read_text())
+                    except (FileNotFoundError, ValueError):
+                        pass
+                    if child is not None:
                         break
-                    time.sleep(0.01)
-                child = int(pidfile.read_text())
+                    time.sleep(0.02)
+                self.assertIsNotNone(
+                    child, "The owned player fixture did not start before timeout."
+                )
                 worker.send_signal(signal.SIGKILL)
                 worker.wait(timeout=2)
                 for _ in range(100):

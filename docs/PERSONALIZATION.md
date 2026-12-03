@@ -44,9 +44,10 @@ kali-splash-pro wallpaper start local-video.mp4 --monitor DVI-D-0
 kali-splash-pro wallpaper stop
 ```
 
-The wallpaper is muted and uses a mouse-transparent X11 desktop-layer window
-on verified Xfwm4 sessions. It does not become a shell, grab input, or control
-unrelated programs. Xfdesktop must have desktop icons disabled before the
+The muted wallpaper uses an X11 desktop-layer window on supported Xfwm4
+sessions and requests input transparency through X Shape. An isolated test
+verified stacking, unchanged foreground focus, looping and cleanup. Click
+delivery through the wallpaper remains unverified. Xfdesktop must have desktop icons disabled before the
 wallpaper can use that desktop surface. Change that preference explicitly if
 you want the wallpaper to cover the background. If a compositor cannot place
 a wallpaper in a native background layer, the app reports that it is unsupported.

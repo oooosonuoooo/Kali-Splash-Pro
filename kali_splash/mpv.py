@@ -41,6 +41,9 @@ SOFTWARE_OUTPUTS = {"x11", "wlshm"}
 _LOGO_REQUEST = 3065
 _LOGO_DIMENSIONS = "osd-dimensions"
 _MAX_LOGO_EDGE = 512
+_UNITY_VOLUME = 100
+_MAX_AUDIO_GAIN = 2.0
+_MAX_VOLUME = _UNITY_VOLUME * math.cbrt(_MAX_AUDIO_GAIN)
 _REQUIRED_OPTIONS = frozenset(
     {
         "config",
@@ -86,7 +89,7 @@ class PlaybackOptions:
     crop: str | None = None
     fullscreen: bool = True
     mute: bool = True
-    volume: int = 100
+    volume: float = _UNITY_VOLUME
     audio_device: str | None = None
     scaler: str = "bilinear"
     gpu_api: str = "opengl"
@@ -142,7 +145,7 @@ class PlaybackOptions:
             ("maximum startup", self.startup_seconds, 0.2, 15.0),
             ("start", self.start, 0.0, 7 * 24 * 3600.0),
             ("speed", self.speed, 0.25, 4.0),
-            ("volume", self.volume, 0, 100),
+            ("volume", self.volume, 0, _MAX_VOLUME),
             ("fade in", self.fade_in, 0.0, 30.0),
             ("fade out", self.fade_out, 0.0, 30.0),
             ("brightness", self.brightness, -100, 100),
@@ -185,6 +188,36 @@ class PlaybackOptions:
         return self.mode == "compatibility" or self.mode != "strict" and self.allow_software
 
 
+def _audio_options(
+    options: PlaybackOptions, available: frozenset[str] | None
+) -> tuple[list[str], str | None]:
+    muted = ["--mute=yes", "--aid=no"]
+    if options.mute:
+        return muted, None
+    if options.audio_device and (
+        available is None
+        or "audio-device" not in available
+        or "audio-fallback-to-null" not in available
+    ):
+        return muted, "MPV cannot safely use the configured audio device. Playback is muted."
+    if available is not None and "volume" not in available:
+        return muted, "MPV cannot set audio volume. Playback is muted."
+
+    volume = options.volume
+    warning = None
+    args = ["--audio-file-auto=no"]
+    if volume > _UNITY_VOLUME:
+        if available is None or "volume-max" in available:
+            args.append(f"--volume-max={_MAX_VOLUME:.8g}")
+        else:
+            volume = _UNITY_VOLUME
+            warning = "MPV cannot set an explicit amplification limit. Playback uses 1× audio gain."
+    args.append(f"--volume={volume:.8g}")
+    if options.audio_device:
+        args.extend((f"--audio-device={options.audio_device}", "--audio-fallback-to-null=yes"))
+    return args, warning
+
+
 def build_command(
     executable: str,
     display: str,
@@ -209,6 +242,9 @@ def build_command(
         required |= {"fs-screen-name"}
     if wallpaper_window is not None:
         required |= {"wid", "loop-file", "stop-screensaver", "input-vo-keyboard"}
+    audio_args, _audio_warning = _audio_options(options, available)
+    if "--aid=no" in audio_args:
+        required |= {"aid"}
     missing = sorted(name for name in required if not supports(name))
     if missing:
         raise ValueError(f"Installed MPV lacks required playback options: {', '.join(missing)}.")
@@ -313,12 +349,7 @@ def build_command(
             cmd.append(f"--fs-screen-name={monitor.name}")
     else:
         cmd += ["--fullscreen=no", "--autofit=75%x75%"]
-    if options.mute:
-        cmd += ["--mute=yes", "--aid=no"]
-    else:
-        cmd.extend((f"--volume={options.volume}", "--audio-file-auto=no"))
-        if options.audio_device:
-            cmd.append(f"--audio-device={options.audio_device}")
+    cmd.extend(audio_args)
     if options.fit == "stretch":
         cmd += ["--keepaspect=no", "--keepaspect-window=no"]
     elif options.fit in {"fill", "crop"}:
@@ -424,6 +455,7 @@ class MpvProcess:
     logo_error: str | None = None
     logo_position: tuple[int, int] | None = None
     logo_applied: bool = False
+    audio_warning: str | None = None
 
     @classmethod
     def start(
@@ -474,7 +506,16 @@ class MpvProcess:
             fd = process.stdout.fileno()
             os.set_blocking(fd, False)
             local.setblocking(False)
-            player = cls(process, local, fd, started_at, logo_fd=logo_fd, logo_error=logo_error)
+            _, audio_warning = _audio_options(options, available)
+            player = cls(
+                process,
+                local,
+                fd,
+                started_at,
+                logo_fd=logo_fd,
+                logo_error=logo_error,
+                audio_warning=audio_warning,
+            )
             properties: tuple[str, ...] = OBSERVED_PROPERTIES
             if logo_fd is not None:
                 properties += (_LOGO_DIMENSIONS,)

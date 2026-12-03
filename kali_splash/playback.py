@@ -60,6 +60,7 @@ class PlaybackResult:
     decoder_frame_drops: int | None = None
     logo_applied: bool = False
     elapsed: float | None = None
+    audio_warning: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -142,6 +143,7 @@ class _Slot:
             decoder_frame_drops=obs.get("decoder-frame-drop-count"),
             logo_applied=player.logo_applied,
             elapsed=time.monotonic() - player.playing_at if player.playing_at is not None else None,
+            audio_warning=player.audio_warning,
         )
 
 
@@ -190,6 +192,8 @@ class _Supervisor:
             slot.player = player
             if self.logger and player.logo_error:
                 self.logger.warning("Playback on %s: %s", slot.monitor.name, player.logo_error)
+            if self.logger and player.audio_warning:
+                self.logger.warning("Playback on %s: %s", slot.monitor.name, player.audio_warning)
             self.selector.register(player.ipc, selectors.EVENT_READ, (slot, "ipc"))
             self.selector.register(player.output_fd, selectors.EVENT_READ, (slot, "log"))
             return
