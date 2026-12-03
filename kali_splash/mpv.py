@@ -235,6 +235,8 @@ def build_command(
     # libplacebo chooses its log level from the parent GPU module when it is
     # created. Vulkan exposes the actual selected device through that stream.
     gpu_log = "vo/gpu=v" if options.gpu_api == "vulkan" else "vo/gpu/opengl=v"
+    if display == "wayland" and options.gpu_api == "opengl":
+        gpu_log += ",vo/gpu/wayland=v"
     cmd = [
         executable,
         "--no-config",

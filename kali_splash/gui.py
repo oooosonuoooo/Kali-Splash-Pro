@@ -19,7 +19,7 @@ from typing import Any
 
 from . import __version__, config, library, theme
 from .install import autostart_status, repair_shortcuts, set_autostart
-from .paths import Paths
+from .paths import Paths, private_directory
 from .theme import PALETTES
 
 SECTIONS = (
@@ -618,13 +618,29 @@ class Manager:
         # TkDND is an optional Tcl extension, loaded only by the library view.
         widget = self.tree
         try:
-            widget.tk.call("package", "require", "tkdnd")
+            self.load_tkdnd(widget)
             widget.tk.call("tkdnd::drop_target", "register", str(widget), "DND_Files")
             handler = widget.register(self.accept_drop)
             widget.tk.call("bind", str(widget), "<<Drop:DND_Files>>", f"{handler} %D")
         except tk.TclError:
             return False
         return True
+
+    def load_tkdnd(self, widget: ttk.Treeview) -> None:
+        try:
+            widget.tk.call("package", "require", "tkdnd")
+            return
+        except tk.TclError:
+            try:
+                directory = private_directory(self.paths.data / "tcl", create=False)
+            except OSError as exc:
+                raise tk.TclError("TkDND is unavailable") from exc
+        before = widget.tk.call("set", "auto_path")
+        try:
+            widget.tk.call("lappend", "auto_path", str(directory))
+            widget.tk.call("package", "require", "tkdnd")
+        finally:
+            widget.tk.call("set", "auto_path", before)
 
     def accept_drop(self, payload: str) -> str:
         try:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+- Fixed Compatibility playback when selecting software decode or when no verified GPU decoder is available.
+- Matched custom bicubic scaling to MPV's option and recorded the Wayland EGL renderer for strict verification.
+- Enabled loading a per-user TkDND extension and simplified the desktop menu category.
+
 ## 2.0.0
 
 - Replaced the login player with bounded, GPU-verified MPV playback through process-owned IPC and per-session locking.
