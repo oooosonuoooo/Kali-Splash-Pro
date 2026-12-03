@@ -7,3 +7,4 @@ Icon=kali-splash-pro
 Terminal=false
 Categories=Settings;
 StartupNotify=true
+StartupWMClass=KaliSplashPro

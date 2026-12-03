@@ -17,7 +17,7 @@ DESKTOP = ROOT / "packaging" / f"{APP_NAME}.desktop"
 SCREENSAVER = ROOT / "packaging" / "screensaver"
 SCREENSAVER_DESKTOP = f"xfce-{APP_NAME}.desktop"
 DOCS = ("README.md", "LICENSE", "CHANGELOG.md")
-PACKAGE_SUFFIXES = {".py", ".glsl", ".conf", ".lua"}
+PACKAGE_SUFFIXES = {".py", ".glsl", ".conf", ".lua", ".png"}
 
 
 def release_version() -> str:

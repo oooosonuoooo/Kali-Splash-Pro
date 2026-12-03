@@ -35,7 +35,7 @@ PORTABLE_FILES = {
     f"tools/{APP_ID}",
     f"tools/{APP_ID}.svg",
 }
-SOURCE_SUFFIXES = {".py", ".conf", ".glsl", ".lua"}
+SOURCE_SUFFIXES = {".py", ".conf", ".glsl", ".lua", ".png"}
 BACKUP_NAME = re.compile(r"[0-9]{8}T[0-9]{6}Z-[a-z0-9_]+\Z")
 
 
@@ -170,8 +170,45 @@ def _desktop_file(executable: Path, *, autostart: bool, enabled: bool = True) ->
             "Icon=kali-splash-pro",
             "Categories=Settings;",
             "StartupNotify=true",
+            "StartupWMClass=KaliSplashPro",
         ]
     return ("\n".join(lines) + "\n").encode()
+
+
+def _refresh_icon_cache(paths: Paths, *, force: bool = False) -> None:
+    """Refresh only this account's hicolor cache when the managed icon changes."""
+    theme_dir = paths.data_home / "icons" / "hicolor"
+    icon = theme_dir / "scalable/apps/kali-splash-pro.svg"
+    cache = theme_dir / "icon-theme.cache"
+    try:
+        info = theme_dir.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid():
+            return
+        try:
+            cache_info = cache.lstat()
+        except FileNotFoundError:
+            cache_info = None
+        if cache_info is not None and (
+            not stat.S_ISREG(cache_info.st_mode) or cache_info.st_uid != os.getuid()
+        ):
+            return
+        if not force:
+            icon_info = icon.lstat()
+            if not stat.S_ISREG(icon_info.st_mode) or icon_info.st_uid != os.getuid():
+                return
+            if cache_info is not None and cache_info.st_mtime_ns >= icon_info.st_mtime_ns:
+                return
+        updater = shutil.which("gtk-update-icon-cache")
+        if updater:
+            subprocess.run(
+                [updater, "--force", "--ignore-theme-index", str(theme_dir)],
+                capture_output=True,
+                text=True,
+                timeout=8,
+                check=False,
+            )
+    except (OSError, subprocess.TimeoutExpired):
+        return
 
 
 def set_autostart(paths: Paths, enabled: bool) -> None:
@@ -192,6 +229,7 @@ def ensure_shortcuts(paths: Paths, *, enable: bool | None = None) -> None:
             executable, autostart=True, enabled=state["enabled"] if enable is None else enable
         ),
     )
+    _refresh_icon_cache(paths)
 
 
 def _legacy_configs(paths: Paths, root: Path, supplied: Path | None) -> list[Path]:
@@ -499,6 +537,7 @@ def install(
                 if previous.is_file()
                 else None
             )
+            _refresh_icon_cache(paths)
             return {
                 **report,
                 "installation": str(final),
@@ -541,6 +580,7 @@ def rollback(paths: Paths, backup: str | None = None, *, restore_config: bool = 
         except BaseException:
             _recover_interrupted(paths)
             raise
+        _refresh_icon_cache(paths, force=True)
         return directory
 
 
@@ -572,6 +612,7 @@ def uninstall(paths: Paths, *, remove_config: bool = False) -> Path:
         except BaseException:
             _recover_interrupted(paths)
             raise
+        _refresh_icon_cache(paths, force=True)
         return backup
 
 
@@ -585,6 +626,7 @@ def repair_shortcuts(paths: Paths) -> None:
             paths.autostart,
             _desktop_file(launcher, autostart=True, enabled=status["enabled"]),
         ):
+            _refresh_icon_cache(paths)
             return
         _begin_transaction(paths, _tracked(paths))
         try:
