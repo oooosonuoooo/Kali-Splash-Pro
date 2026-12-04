@@ -13,6 +13,7 @@ from pathlib import Path
 
 _OPTION = re.compile(r"^\s+--([a-z0-9-]+)(?:\s|$)", re.MULTILINE)
 _CACHE_BYTES = 64 * 1024
+_OPTIONS_PROBE_TIMEOUT_SECONDS = 10
 
 
 def _fingerprint(executable: str) -> list[int]:
@@ -69,7 +70,7 @@ def cached_flags(executable: str, runtime_dir: Path) -> frozenset[str]:
             stderr=subprocess.DEVNULL,
             encoding="utf-8",
             errors="replace",
-            timeout=2,
+            timeout=_OPTIONS_PROBE_TIMEOUT_SECONDS,
         )
     except subprocess.SubprocessError as error:
         raise ValueError("Could not verify the installed MPV options.") from error

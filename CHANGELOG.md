@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.6
+
+- Allow more time for MPV option discovery during a cold sign-in so startup playback does not fail on a slow launch.
+
 ## 2.0.5
 
 - Publish a native app icon at standard window sizes and match the XFCE launcher to the live window class.
